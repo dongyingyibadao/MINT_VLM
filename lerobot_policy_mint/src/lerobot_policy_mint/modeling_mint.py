@@ -765,6 +765,7 @@ class MINTPytorch(nn.Module):
         img_masks,
         tokens,
         masks,
+        inject_s1_idx=None,
         **kwargs: Unpack[ActionSelectKwargs],
     ) -> Tensor:
         """Do a full inference forward and compute the action."""
@@ -785,9 +786,10 @@ class MINTPytorch(nn.Module):
         )
 
         action_chunk, intention = self.autoregressive_sample_kv_cache(
-            prefix_pad_masks, 
+            prefix_pad_masks,
             past_key_values,
-            sample_top_k=kwargs.get("sample_top_k", 1)
+            sample_top_k=kwargs.get("sample_top_k", 1),
+            inject_s1_idx=inject_s1_idx,
         )
         
         action_chunk = self._to_standard_action_tensor(action_chunk)
@@ -920,6 +922,7 @@ class MINTPytorch(nn.Module):
         prefix_pad_masks,
         past_key_values,
         sample_top_k: int | None = None,
+        inject_s1_idx=None,
     ):
         bsize, prefix_len = prefix_pad_masks.shape
         device = prefix_pad_masks.device
@@ -973,7 +976,10 @@ class MINTPytorch(nn.Module):
             # 7. Sample
             logits = self.vq_code_out_proj(suffix_outputs.last_hidden_state.to(dtype=torch.float32))
 
-            idx_Bl = self.sample_with_top_k_top_p_(logits, top_k=sample_top_k, top_p=0.9, num_samples=1)[:, :, 0]
+            if si == 0 and inject_s1_idx is not None:
+                idx_Bl = inject_s1_idx
+            else:
+                idx_Bl = self.sample_with_top_k_top_p_(logits, top_k=sample_top_k, top_p=0.9, num_samples=1)[:, :, 0]
                 
             if si == 0:
                 intention_vector = quantizer.embedding(idx_Bl).mean(dim=1).detach()
@@ -1288,14 +1294,14 @@ class MINTPolicy(PreTrainedPolicy):
         return actions
 
     @torch.no_grad()
-    def select_action(self, batch: dict[str, Tensor]) -> Tensor:
+    def select_action(self, batch: dict[str, Tensor], inject_s1_idx=None) -> Tensor:
         """Select a single action given environment observations."""
 
         self.eval()
 
         # Action queue logic for n_action_steps > 1
         if len(self._action_queue) == 0:
-            actions, intentions = self.predict_action_chunk(batch)
+            actions, intentions = self.predict_action_chunk(batch, inject_s1_idx=inject_s1_idx)
             if intentions is not None:
                 self.ensembler.add_chunk(actions, intentions)
             else:
@@ -1307,14 +1313,14 @@ class MINTPolicy(PreTrainedPolicy):
         return self._action_queue.popleft()
 
     @torch.no_grad()
-    def predict_action_chunk(self, batch: dict[str, Tensor], **kwargs: Unpack[ActionSelectKwargs]) -> Tensor:
+    def predict_action_chunk(self, batch: dict[str, Tensor], inject_s1_idx=None, **kwargs: Unpack[ActionSelectKwargs]) -> Tensor:
         """Predict a chunk of actions given environment observations."""
         self.eval()
 
         images, img_masks = self._preprocess_images(batch)
         tokens, masks = batch[f"{OBS_LANGUAGE_TOKENS}"], batch[f"{OBS_LANGUAGE_ATTENTION_MASK}"]
 
-        actions, intentions = self.model.sample_actions(images, img_masks, tokens, masks, **kwargs)
+        actions, intentions = self.model.sample_actions(images, img_masks, tokens, masks, inject_s1_idx=inject_s1_idx, **kwargs)
     
         # Unpad actions to actual action dimension
         original_action_dim = self.config.output_features[ACTION].shape[0]

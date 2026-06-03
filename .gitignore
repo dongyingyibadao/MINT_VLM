@@ -26,4 +26,4 @@ venv/
 # pytest / coverage
 .pytest_cache/
 .coverage
-htmlcov/
+htmlcov/vlm_s1_predictor/f_targets.npz

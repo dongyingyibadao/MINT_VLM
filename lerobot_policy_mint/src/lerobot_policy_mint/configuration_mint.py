@@ -32,6 +32,19 @@ class MINTConfig(PreTrainedConfig):
     # Provide VQVAE checkpoint path. Runtime params are loaded from ckpt_dir/config.yaml.
     vqvae_name_or_path: str | None = ""
 
+    # Legacy VQVAE config fields (may be present in older HuggingFace config.json snapshots).
+    # Declaring them here allows draccus to parse configs that have them baked-in.
+    codebook_size: int | None = None
+    codebook_dim: int | None = None
+    ch: int | None = None
+    ch_mult: list | None = None
+    patch_nums: list | None = None
+    znorm: bool | None = None
+    quant_conv_ks: int | None = None
+    quant_resi: float | None = None
+    share_quant_resi: int | None = None
+    patchwise: dict | None = None
+
     image_resolution: tuple[int, int] = (
         DEFAULT_IMAGE_SIZE,
         DEFAULT_IMAGE_SIZE,
