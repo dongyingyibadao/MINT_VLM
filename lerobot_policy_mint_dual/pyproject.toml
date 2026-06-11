@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lerobot_policy_mint_dual"
+version = "0.1.0"
+description = "Dual-mode autoregressive VLM policy plugin for LeRobot (tokenizer + policy modes)"
+requires-python = ">=3.12"
+dependencies = [
+    "lerobot==0.4.3",
+    "lerobot_policy_mint",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -26,4 +26,19 @@ venv/
 # pytest / coverage
 .pytest_cache/
 .coverage
-htmlcov/vlm_s1_predictor/f_targets.npz
+htmlcov/
+
+# Large model files
+pretrained_models/
+MINT-official-tokenize/
+*.pth
+*.npz
+
+# Core dumps
+core.*
+
+# Papers / PDFs
+*.pdf
+
+# Misc logs
+eval
